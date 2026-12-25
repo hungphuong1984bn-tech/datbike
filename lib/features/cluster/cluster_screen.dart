@@ -16,6 +16,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../core/ble/ble_controller.dart';
+import '../../core/cockpit/destination.dart';
+import '../../core/cockpit/speed_alert.dart';
+import 'turn_banner.dart';
 import '../../core/config/cluster_config.dart';
 import '../../core/proto/bike_log.dart';
 import '../dashboard/widgets/cockpit_live_map.dart';
@@ -91,6 +94,7 @@ class ClusterScreen extends ConsumerStatefulWidget {
 }
 
 class _ClusterScreenState extends ConsumerState<ClusterScreen> {
+  final _speedAlert = SpeedAlertEngine();
   static const _channel = MethodChannel('vn.mybike/export');
 
   StreamSubscription<BikeTelemetry>? _bleSub;
@@ -100,6 +104,7 @@ class _ClusterScreenState extends ConsumerState<ClusterScreen> {
   BikeLogMsg? _bike;
   DateTime? _bikeAt;
 
+  Position? _pos;
   double? _gpsKmh;
   DateTime? _gpsAt;
   String _gpsStatus = 'GPS: đang khởi động';
@@ -165,6 +170,7 @@ class _ClusterScreenState extends ConsumerState<ClusterScreen> {
         (p) {
           if (!mounted) return;
           setState(() {
+            _pos = p;
             // pos.speed < 0 nghĩa là không có giá trị.
             _gpsKmh = p.speed >= 0 ? p.speed * 3.6 : null;
             _gpsAt = DateTime.now();
@@ -209,6 +215,13 @@ class _ClusterScreenState extends ConsumerState<ClusterScreen> {
       gpsKmh: gpsLive ? _gpsKmh : null,
     );
 
+    final alert = _speedAlert.update(speed.value, cfg.speedLimitKmh, now);
+    if (alert.pulse) {
+      HapticFeedback.vibrate();
+      SystemSound.play(SystemSoundType.click);
+    }
+
+    final dest = ref.watch(destinationProvider);
     final scale = cfg.fontScale;
     final top = _topBar(pal, cfg, ble, bleLive, bleAge, gpsLive);
 
@@ -221,6 +234,25 @@ class _ClusterScreenState extends ConsumerState<ClusterScreen> {
           children: [
             top,
             if (!bleLive) _staleBanner(pal, ble, bleAge),
+            if (dest != null && gpsLive && _pos != null)
+              TurnBanner(
+                position: _pos!,
+                destination: dest,
+                onClose: () => ref.read(destinationProvider.notifier).set(null),
+              ),
+            if (dest != null && !gpsLive)
+              Text('Mất GPS, tạm dừng chỉ đường', style: TextStyle(color: pal.dim)),
+            if (alert.over)
+              Container(
+                width: double.infinity,
+                color: const Color(0xFFD50000),
+                padding: const EdgeInsets.all(10),
+                child: Text(
+                  'VƯỢT TỐC ĐỘ: ${speed.value!.toStringAsFixed(0)} / ${cfg.speedLimitKmh} km/h (bạn đặt)',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900),
+                ),
+              ),
             if (cfg.showMap) ...[
               Expanded(flex: 5, child: SingleChildScrollView(child: upper)),
               Expanded(
@@ -254,6 +286,13 @@ class _ClusterScreenState extends ConsumerState<ClusterScreen> {
       padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
       child: Row(
         children: [
+          IconButton(
+            iconSize: 26,
+            color: pal.accent,
+            tooltip: 'Mở bản đồ và lập tuyến',
+            icon: const Icon(Icons.navigation_rounded),
+            onPressed: () => Navigator.of(context).pushNamed('/charge-finder'),
+          ),
           IconButton(
             iconSize: 28,
             color: pal.dim,
@@ -594,6 +633,15 @@ class _ClusterSettingsSheet extends ConsumerWidget {
             selected: {cfg.speedSource},
             onSelectionChanged: (s) => ctl.update(cfg.copyWith(speedSource: s.first)),
           ),
+          section('CẢNH BÁO TỐC ĐỘ (TỰ ĐẶT)'),
+          Wrap(spacing: 8, children: [
+            for (final v in const [0, 30, 40, 50, 60, 70, 80])
+              ChoiceChip(
+                label: Text(v == 0 ? 'Tắt' : '$v km/h'),
+                selected: cfg.speedLimitKmh == v,
+                onSelected: (_) => ctl.update(cfg.copyWith(speedLimitKmh: v)),
+              ),
+          ]),
           section('MÀU NHẤN'),
           Row(children: [
             for (final c in _accents) swatch(c, cfg.accent, () => ctl.update(c == null ? cfg.copyWith(clearAccent: true) : cfg.copyWith(accent: c)), fallback: Colors.blueGrey),

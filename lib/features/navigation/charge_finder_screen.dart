@@ -15,6 +15,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/cockpit/destination.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:latlong2/latlong.dart';
@@ -517,6 +518,7 @@ class _ChargeFinderScreenState extends ConsumerState<ChargeFinderScreen> {
       _stop = null;
     });
     try {
+      ref.read(destinationProvider.notifier).set(s.position);
       final r = await RouteService.fetch([me, s.position]);
       if (!mounted) return;
       setState(() {
@@ -544,6 +546,7 @@ class _ChargeFinderScreenState extends ConsumerState<ChargeFinderScreen> {
       _stop = null;
     });
     try {
+      ref.read(destinationProvider.notifier).set(dest);
       var r = await RouteService.fetch([me, dest]);
       final pct = _livePercent;
       final cons = _consumption;

@@ -689,6 +689,12 @@ class _BleDiagnosticsScreenState extends ConsumerState<BleDiagnosticsScreen> {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 32),
         children: [
+          ListTile(
+            leading: const Icon(Icons.travel_explore),
+            title: const Text('Khảo sát BLE (chỉ đọc)'),
+            subtitle: const Text('Liệt kê dịch vụ của thiết bị và chia sẻ log'),
+            onTap: () => Navigator.of(context).pushNamed('/ble-survey'),
+          ),
           const SizedBox(height: AppSpacing.md),
           _statusCard(link, st),
           const DsSectionHeader('Bộ điều hợp và thiết bị',
