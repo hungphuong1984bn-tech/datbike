@@ -53,12 +53,16 @@ jobs:
           VER=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
           flutter pub get
           flutter analyze --no-fatal-infos --no-fatal-warnings
-          flutter test
+                    set -o pipefail
+          flutter test -r expanded 2>&1 | tee test.log
           flutter build apk --release --build-number=$BUILD \
             --dart-define=APP_BUILD=$BUILD --dart-define=APP_VERSION=$VER \
             --dart-define=OTA_BASE_URL=$BASE --dart-define=OTA_PUBLIC_KEY=$PUB
           cp build/app/outputs/flutter-apk/app-release.apk THBIKE.apk
           gh release create "ota-$BUILD" THBIKE.apk --title "$VER" --target "$GITHUB_SHA"
+                - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: test-log, path: test.log, if-no-files-found: ignore }
       - name: Tạo và ký manifest
         env:
           KEY: ${{ secrets.OTA_SIGNING_KEY }}
