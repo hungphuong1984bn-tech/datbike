@@ -2,6 +2,7 @@
 // Không có đăng nhập: mở app là thấy xe. Phase 1 = kết nối ổn định + dashboard
 // + OTA metadata; Phase 2 = session handshake + lệnh điều khiển + OTA BLE.
 
+import 'features/ble_survey/ble_survey_screen.dart';
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/material.dart';
@@ -174,6 +175,7 @@ class _MyBikeAppState extends ConsumerState<MyBikeApp> with WidgetsBindingObserv
         '/connecting': (_) => const ConnectingScreen(),
         '/dashboard': (_) => const DashboardScreen(),
         '/cluster': (_) => const ClusterScreen(),
+        '/ble-survey': (_) => const BleSurveyScreen(),
         '/proximity': (_) => const ProximityScreen(),
         '/studio': (_) => const DashboardStudioScreen(),
         '/dash-live': (_) => const DashboardLiveScreen(),

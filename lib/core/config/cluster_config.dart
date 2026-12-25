@@ -75,6 +75,9 @@ class ClusterConfig {
   /// Đồng hồ kết hợp bản đồ (bản đồ ở nửa dưới).
   final bool showMap;
 
+  /// Giới hạn cảnh báo do người dùng đặt (km/h); 0 = tắt.
+  final int speedLimitKmh;
+
   const ClusterConfig({
     this.theme = ClusterTheme.sport,
     this.order = ClusterMetric.values,
@@ -88,6 +91,7 @@ class ClusterConfig {
     this.keepAwake = true,
     this.fullscreen = false,
     this.showMap = false,
+    this.speedLimitKmh = 0,
   });
 
   static const ClusterConfig defaults = ClusterConfig();
@@ -110,6 +114,7 @@ class ClusterConfig {
     bool? keepAwake,
     bool? fullscreen,
     bool? showMap,
+    int? speedLimitKmh,
   }) =>
       ClusterConfig(
         theme: theme ?? this.theme,
@@ -124,6 +129,7 @@ class ClusterConfig {
         keepAwake: keepAwake ?? this.keepAwake,
         fullscreen: fullscreen ?? this.fullscreen,
         showMap: showMap ?? this.showMap,
+        speedLimitKmh: speedLimitKmh ?? this.speedLimitKmh,
       );
 
   Map<String, dynamic> toJson() => {
@@ -140,6 +146,7 @@ class ClusterConfig {
         'keepAwake': keepAwake,
         'fullscreen': fullscreen,
         'showMap': showMap,
+        'speedLimitKmh': speedLimitKmh,
       };
 
   /// Đọc cấu hình; dữ liệu hỏng/thiếu trường → rơi về mặc định từng trường,
@@ -187,6 +194,7 @@ class ClusterConfig {
       keepAwake: j['keepAwake'] != false,
       fullscreen: j['fullscreen'] == true,
       showMap: j['showMap'] == true,
+      speedLimitKmh: ((j['speedLimitKmh'] as num?)?.toInt() ?? 0).clamp(0, 120).toInt(),
     );
   }
 
