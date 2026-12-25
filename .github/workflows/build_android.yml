@@ -10,13 +10,6 @@ on:
         options:
           - release
           - debug
-  push:
-    branches:
-      - main
-    paths-ignore:
-      - 'README.md'
-      - 'docs/**'
-      - '.gitignore'
   # Gắn tag dạng v2.7.0 để tự tạo GitHub Release kèm APK
   create:
 

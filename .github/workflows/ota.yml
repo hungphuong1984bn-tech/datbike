@@ -1,0 +1,80 @@
+name: THBIKE OTA
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency: { group: ota, cancel-in-progress: false }
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: { name: github-pages }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BASE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+      THBIKE_REQUIRE_RELEASE_SIGNING: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Xác định loại cập nhật
+        id: kind
+        run: |
+          LAST=$(git tag -l 'ota-*' | sed 's/ota-//' | sort -n | tail -1)
+          if [ "${{ github.event_name }}" = push ] && [ -n "$LAST" ] && \
+             git diff --quiet "ota-$LAST" HEAD -- . ':!ota' ':!docs' ':!*.md'; then
+            echo "apk=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "apk=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.kind.outputs.apk == 'true'
+        uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - if: steps.kind.outputs.apk == 'true'
+        uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - name: Build và phát hành APK
+        if: steps.kind.outputs.apk == 'true'
+        env:
+          KS: ${{ secrets.KEYSTORE_BASE64 }}
+          SP: ${{ secrets.STORE_PASSWORD }}
+          KA: ${{ secrets.KEY_ALIAS }}
+          KP: ${{ secrets.KEY_PASSWORD }}
+          PUB: ${{ vars.OTA_PUBLIC_KEY }}
+        run: |
+          test -n "$KS" && test -n "$PUB"
+          echo "$KS" | base64 -d > android/app/release.jks
+          printf 'storeFile=release.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$SP" "$KA" "$KP" > android/key.properties
+          BUILD=$((1000 + GITHUB_RUN_NUMBER))
+          VER=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
+          flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter test
+          flutter build apk --release --build-number=$BUILD \
+            --dart-define=APP_BUILD=$BUILD --dart-define=APP_VERSION=$VER \
+            --dart-define=OTA_BASE_URL=$BASE --dart-define=OTA_PUBLIC_KEY=$PUB
+          cp build/app/outputs/flutter-apk/app-release.apk THBIKE.apk
+          gh release create "ota-$BUILD" THBIKE.apk --title "$VER" --target "$GITHUB_SHA"
+      - name: Tạo và ký manifest
+        env:
+          KEY: ${{ secrets.OTA_SIGNING_KEY }}
+        run: |
+          git fetch --tags -f
+          B=$(git tag -l 'ota-*' | sed 's/ota-//' | sort -n | tail -1)
+          VER=$(gh release view "ota-$B" --json name -q .name)
+          URL="https://github.com/$GITHUB_REPOSITORY/releases/download/ota-$B/THBIKE.apk"
+          jq -e --argjson b "$B" '.schema==1 and (.minimumBuild|type=="number") and .minimumBuild<=$b' ota/config.json
+          mkdir site
+          jq -n --argjson s "$GITHUB_RUN_NUMBER" --argjson b "$B" --arg v "$VER" --arg u "$URL" \
+            --slurpfile c ota/config.json \
+            '{sequence:$s,latestBuild:$b,latestVersion:$v,apkUrl:$u,config:$c[0]}' > site/update_manifest.json
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/k.pem"
+          openssl pkeyutl -sign -rawin -inkey "$RUNNER_TEMP/k.pem" -in site/update_manifest.json | base64 -w0 > site/update_manifest.sig
+          rm "$RUNNER_TEMP/k.pem"
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - uses: actions/deploy-pages@v4
