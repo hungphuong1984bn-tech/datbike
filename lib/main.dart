@@ -2,6 +2,7 @@
 // Không có đăng nhập: mở app là thấy xe. Phase 1 = kết nối ổn định + dashboard
 // + OTA metadata; Phase 2 = session handshake + lệnh điều khiển + OTA BLE.
 
+import 'ota/update_gate.dart';
 import 'features/ble_survey/ble_survey_screen.dart';
 import 'dart:ui' show PlatformDispatcher;
 
@@ -62,7 +63,7 @@ void main() {
     DeviceOrientation.portraitDown,
   ]);
 
-  runApp(const ProviderScope(child: MyBikeApp()));
+  runApp(const UpdateGate(child: ProviderScope(child: MyBikeApp())));
 }
 
 class MyBikeApp extends ConsumerStatefulWidget {
